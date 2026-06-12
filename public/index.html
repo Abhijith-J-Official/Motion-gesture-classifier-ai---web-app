@@ -1,0 +1,2417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AURA // Motion Gesture Classifier</title>
+    
+    <!-- Premium Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* Design Tokens & Theme Variables */
+        :root {
+            /* Crimson / Dark Red Theme (Dark Mode Default) */
+            --bg: #0a0202;
+            --bg-grid: rgba(255, 30, 30, 0.03);
+            --card-bg: rgba(20, 5, 5, 0.75);
+            --card-border: rgba(255, 30, 30, 0.15);
+            --card-border-hover: rgba(255, 30, 30, 0.35);
+            --text: #f5e6e6;
+            --text-muted: #b59898;
+            --accent: #ff2a2a;
+            --accent-rgb: 255, 42, 42;
+            --accent-glow: rgba(255, 42, 42, 0.4);
+            --font-main: 'Outfit', sans-serif;
+            --font-mono: 'Space Grotesk', monospace;
+            
+            /* UI Sensor colors */
+            --color-x: #00f0ff; /* Neon Cyan */
+            --color-y: #b026ff; /* Neon Purple */
+            --color-z: #ff9d00; /* Neon Orange */
+            
+            --transition-speed: 0.4s;
+        }
+
+        [data-theme="light"] {
+            /* Light theme with Crimson accents */
+            --bg: #fdfafb;
+            --bg-grid: rgba(210, 20, 20, 0.02);
+            --card-bg: rgba(255, 255, 255, 0.85);
+            --card-border: rgba(210, 20, 20, 0.12);
+            --card-border-hover: rgba(210, 20, 20, 0.25);
+            --text: #2c1616;
+            --text-muted: #7d6565;
+            --accent: #d21414;
+            --accent-rgb: 210, 20, 20;
+            --accent-glow: rgba(210, 20, 20, 0.15);
+        }
+
+        /* Base Resets & Global Styles */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: var(--font-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            position: relative;
+            transition: background-color var(--transition-speed) ease, color var(--transition-speed) ease;
+        }
+
+        /* Tech grid background overlay */
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(var(--bg-grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+            background-size: 30px 30px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Blur glow effect elements */
+        .ambient-glow {
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+            top: 10%;
+            right: -100px;
+            pointer-events: none;
+            z-index: 0;
+            filter: blur(40px);
+            opacity: 0.6;
+        }
+
+        .ambient-glow-2 {
+            position: absolute;
+            width: 250px;
+            height: 250px;
+            background: radial-gradient(circle, rgba(var(--accent-rgb), 0.2) 0%, transparent 70%);
+            bottom: 15%;
+            left: -100px;
+            pointer-events: none;
+            z-index: 0;
+            filter: blur(40px);
+            opacity: 0.5;
+        }
+
+        header {
+            position: relative;
+            z-index: 10;
+            padding: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--card-border);
+            background: rgba(var(--bg), 0.2);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            font-size: 1.5rem;
+            color: var(--accent);
+            text-shadow: 0 0 10px var(--accent);
+            animation: pulse-glow 2s infinite ease-in-out;
+        }
+
+        .logo-text {
+            font-family: var(--font-mono);
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        /* Buttons & Controls */
+        .btn-icon {
+            background: none;
+            border: 1px solid var(--card-border);
+            color: var(--text);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+        }
+
+        .btn-icon:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 12px var(--accent-glow);
+            color: var(--accent);
+            transform: scale(1.05);
+        }
+
+        /* Container & Screens Layout */
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            z-index: 5;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+
+        .screen {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .screen.hidden {
+            display: none !important;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        /* Screen 1: Intro Screen */
+        #intro-screen {
+            max-width: 650px;
+            margin: auto;
+            text-align: center;
+            gap: 2rem;
+            padding: 2rem 1rem;
+        }
+
+        .intro-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 3rem 2rem;
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            transition: border-color 0.5s ease;
+        }
+
+        .intro-card:hover {
+            border-color: var(--card-border-hover);
+        }
+
+        .intro-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: rgba(var(--accent-rgb), 0.1);
+            border: 1px solid rgba(var(--accent-rgb), 0.25);
+            border-radius: 100px;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            color: var(--accent);
+            margin-bottom: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .intro-title {
+            font-size: 3rem;
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: -1px;
+        }
+
+        .intro-title span {
+            color: var(--accent);
+            text-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .intro-desc {
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 2.5rem;
+        }
+
+        /* Steps / Instructions grid */
+        .instructions-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            text-align: left;
+            margin-bottom: 3rem;
+        }
+
+        @media (min-width: 500px) {
+            .instructions-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .instruction-step {
+            display: flex;
+            gap: 1rem;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(var(--accent-rgb), 0.05);
+            padding: 1.25rem;
+            border-radius: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .instruction-step:hover {
+            background: rgba(var(--accent-rgb), 0.02);
+            border-color: rgba(var(--accent-rgb), 0.15);
+            transform: translateY(-2px);
+        }
+
+        .step-number {
+            font-family: var(--font-mono);
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(var(--accent-rgb), 0.1);
+            border-radius: 12px;
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+        }
+
+        .step-content h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .step-content p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            background: var(--accent);
+            border: none;
+            color: #ffffff;
+            font-family: var(--font-main);
+            font-size: 1.1rem;
+            font-weight: 600;
+            padding: 1rem 2.5rem;
+            border-radius: 16px;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(var(--accent-rgb), 0.4);
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 15px 35px rgba(var(--accent-rgb), 0.6);
+            transform: translateY(-3px);
+            filter: brightness(1.1);
+        }
+
+        .btn-primary:active {
+            transform: translateY(-1px);
+        }
+
+        /* Screen 2: Dashboard Screen */
+        #dashboard-screen {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 900px) {
+            #dashboard-screen {
+                grid-template-columns: 3fr 2fr;
+            }
+        }
+
+        /* Cards and panels */
+        .panel {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 1.5rem;
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.15);
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .panel:hover {
+            border-color: var(--card-border-hover);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(var(--accent-rgb), 0.08);
+            padding-bottom: 0.75rem;
+        }
+
+        .panel-title {
+            font-family: var(--font-mono);
+            font-size: 0.95rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .panel-title i {
+            color: var(--accent);
+        }
+
+        /* Top Action Bar in Dashboard */
+        .dashboard-bar {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 1rem 1.5rem;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .status-indicators {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.4rem 0.8rem;
+            border-radius: 100px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            font-family: var(--font-mono);
+            text-transform: uppercase;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.02);
+            letter-spacing: 0.5px;
+        }
+
+        .badge-status {
+            background: rgba(100, 100, 100, 0.1);
+            color: var(--text-muted);
+            border-color: rgba(100, 100, 100, 0.2);
+        }
+
+        .badge-status.active {
+            background: rgba(var(--accent-rgb), 0.1);
+            color: var(--accent);
+            border-color: rgba(var(--accent-rgb), 0.3);
+            animation: pulse-border 2s infinite ease-in-out;
+        }
+
+        .badge-status.active i {
+            animation: rotate-spinner 2s infinite linear;
+        }
+
+        .badge-mode {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text);
+            border-color: var(--card-border);
+        }
+
+        /* Waveform visualization card */
+        .waveform-container {
+            position: relative;
+            width: 100%;
+            height: 250px;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 16px;
+            border: 1px solid rgba(var(--accent-rgb), 0.08);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #waveform-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .waveform-legend {
+            position: absolute;
+            bottom: 0.75rem;
+            left: 0.75rem;
+            z-index: 5;
+            display: flex;
+            gap: 0.75rem;
+            background: rgba(var(--bg), 0.75);
+            padding: 0.35rem 0.6rem;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.75rem;
+            font-family: var(--font-mono);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .legend-color {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .color-x { background-color: var(--color-x); box-shadow: 0 0 6px var(--color-x); }
+        .color-y { background-color: var(--color-y); box-shadow: 0 0 6px var(--color-y); }
+        .color-z { background-color: var(--color-z); box-shadow: 0 0 6px var(--color-z); }
+
+        /* Recorder tools panel */
+        .recorder-tools {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            width: 100%;
+        }
+
+        .btn-record {
+            background: rgba(var(--accent-rgb), 0.05);
+            border: 1px solid rgba(var(--accent-rgb), 0.3);
+            color: var(--text);
+            font-family: var(--font-main);
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+            border-radius: 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .btn-record:hover {
+            background: rgba(var(--accent-rgb), 0.15);
+            border-color: var(--accent);
+            box-shadow: 0 0 15px rgba(var(--accent-rgb), 0.25);
+            transform: translateY(-2px);
+        }
+
+        .btn-record.recording {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+            animation: pulse-button-bg 1.5s infinite ease-in-out;
+        }
+
+        .btn-record.recording i {
+            animation: pulse-scale 1s infinite alternate ease-in-out;
+        }
+
+        .record-timer {
+            font-family: var(--font-mono);
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+            display: none;
+        }
+
+        .record-timer.visible {
+            display: block;
+        }
+
+        .btn-action-group {
+            display: flex;
+            gap: 0.5rem;
+            margin-left: auto;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--card-border);
+            color: var(--text);
+            font-family: var(--font-main);
+            font-weight: 600;
+            padding: 0.75rem 1.25rem;
+            border-radius: 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(var(--accent-rgb), 0.02);
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        /* Predictor probabilities card */
+        .predictor-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .predict-item {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 18px;
+            padding: 1.25rem;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            transition: all 0.3s ease;
+        }
+
+        .predict-item:hover {
+            border-color: rgba(var(--accent-rgb), 0.1);
+            transform: translateX(4px);
+        }
+
+        .predict-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            z-index: 5;
+        }
+
+        .predict-label {
+            font-size: 1.1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .predict-label i {
+            font-size: 1.25rem;
+        }
+
+        /* Class-specific probability colors */
+        .predict-item.circle .predict-label i { color: var(--color-x); }
+        .predict-item.wave .predict-label i { color: var(--color-y); }
+        .predict-item.idle .predict-label i { color: var(--color-z); }
+
+        .predict-value {
+            font-family: var(--font-mono);
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        /* Custom progress bar */
+        .progress-bar-container {
+            width: 100%;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 100px;
+            overflow: hidden;
+            position: relative;
+            z-index: 5;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 100px;
+            transition: width 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 0 10px var(--bar-glow);
+        }
+
+        .circle .progress-bar-fill { 
+            background: var(--color-x); 
+            --bar-glow: var(--color-x);
+        }
+        .wave .progress-bar-fill { 
+            background: var(--color-y); 
+            --bar-glow: var(--color-y);
+        }
+        .idle .progress-bar-fill { 
+            background: var(--color-z); 
+            --bar-glow: var(--color-z);
+        }
+
+        /* Glowing overlay bg for active prediction */
+        .predict-glow-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .circle .predict-glow-bg { background: radial-gradient(circle at center, rgba(0, 240, 255, 0.06) 0%, transparent 80%); }
+        .wave .predict-glow-bg { background: radial-gradient(circle at center, rgba(176, 38, 255, 0.06) 0%, transparent 80%); }
+        .idle .predict-glow-bg { background: radial-gradient(circle at center, rgba(255, 157, 0, 0.06) 0%, transparent 80%); }
+
+        /* Confidence indicator badge */
+        .confidence-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .confidence-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+        }
+
+        .confidence-title {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+            letter-spacing: 1px;
+        }
+
+        .confidence-class {
+            font-size: 1.5rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .confidence-indicator {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 2px dashed rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.25rem;
+            color: var(--text-muted);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Class-specific active confidence lights */
+        .confidence-panel.active-circle {
+            border-color: var(--color-x);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.15);
+        }
+        .confidence-panel.active-circle .confidence-class { color: var(--color-x); }
+        .confidence-panel.active-circle .confidence-indicator {
+            background: rgba(0, 240, 255, 0.15);
+            border: 2px solid var(--color-x);
+            color: var(--color-x);
+            box-shadow: 0 0 12px var(--color-x);
+            transform: scale(1.1);
+        }
+
+        .confidence-panel.active-wave {
+            border-color: var(--color-y);
+            box-shadow: 0 0 15px rgba(176, 38, 255, 0.15);
+        }
+        .confidence-panel.active-wave .confidence-class { color: var(--color-y); }
+        .confidence-panel.active-wave .confidence-indicator {
+            background: rgba(176, 38, 255, 0.15);
+            border: 2px solid var(--color-y);
+            color: var(--color-y);
+            box-shadow: 0 0 12px var(--color-y);
+            transform: scale(1.1);
+        }
+
+        .confidence-panel.active-idle {
+            border-color: var(--color-z);
+            box-shadow: 0 0 15px rgba(255, 157, 0, 0.15);
+        }
+        .confidence-panel.active-idle .confidence-class { color: var(--color-z); }
+        .confidence-panel.active-idle .confidence-indicator {
+            background: rgba(255, 157, 0, 0.15);
+            border: 2px solid var(--color-z);
+            color: var(--color-z);
+            box-shadow: 0 0 12px var(--color-z);
+            transform: scale(1.1);
+        }
+
+        /* Animations */
+        @keyframes pulse-glow {
+            0%, 100% {
+                text-shadow: 0 0 8px var(--accent-glow);
+                opacity: 0.9;
+            }
+            50% {
+                text-shadow: 0 0 18px var(--accent);
+                opacity: 1;
+            }
+        }
+
+        @keyframes pulse-border {
+            0%, 100% {
+                box-shadow: 0 0 0 rgba(var(--accent-rgb), 0);
+            }
+            50% {
+                box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.3);
+                border-color: rgba(var(--accent-rgb), 0.6);
+            }
+        }
+
+        @keyframes pulse-button-bg {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.4);
+            }
+            50% {
+                box-shadow: 0 0 0 10px rgba(var(--accent-rgb), 0);
+            }
+        }
+
+        @keyframes rotate-spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes pulse-scale {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.2); }
+        }
+
+        /* Footer styling */
+        footer {
+            position: relative;
+            z-index: 10;
+            padding: 1.5rem;
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            border-top: 1px solid var(--card-border);
+            margin-top: 2rem;
+            font-family: var(--font-mono);
+            letter-spacing: 0.5px;
+        }
+
+        footer a {
+            color: var(--accent);
+            text-decoration: none;
+            transition: opacity 0.2s ease;
+        }
+
+        footer a:hover {
+            opacity: 0.8;
+        }
+
+        /* Console log helper inside UI */
+        .console-panel {
+            grid-column: 1 / -1;
+            max-height: 120px;
+            font-size: 0.8rem;
+        }
+
+        .console-log-area {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 0.75rem;
+            height: 70px;
+            overflow-y: auto;
+            font-family: var(--font-mono);
+            color: #b59898;
+            font-size: 0.75rem;
+            line-height: 1.4;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .console-line {
+            margin-bottom: 0.25rem;
+        }
+
+        .console-line.success { color: #00f0ff; }
+        .console-line.error { color: #ff2a2a; }
+
+        /* ==========================================================================
+           MOBILE RESPONSIVENESS AND ALIGNMENT CORRECTIONS
+           ========================================================================== */
+        @media (max-width: 600px) {
+            /* General container padding corrections */
+            header {
+                padding: 1rem;
+            }
+            .logo-text {
+                font-size: 1.1rem;
+                letter-spacing: 1px;
+            }
+            main {
+                padding: 0.75rem;
+            }
+
+            /* Intro screen alignment fixes */
+            #intro-screen {
+                padding: 1rem 0.25rem;
+                gap: 1.25rem;
+            }
+            .intro-card {
+                padding: 2.25rem 1.25rem;
+                border-radius: 20px;
+            }
+            .intro-title {
+                font-size: 1.95rem;
+                margin-bottom: 1rem;
+            }
+            .intro-desc {
+                font-size: 0.92rem;
+                margin-bottom: 1.75rem;
+                line-height: 1.5;
+            }
+            .instructions-grid {
+                gap: 0.75rem;
+                margin-bottom: 1.75rem;
+            }
+            .instruction-step {
+                padding: 1rem;
+                border-radius: 12px;
+                gap: 0.75rem;
+            }
+            .step-number {
+                width: 30px;
+                height: 30px;
+                font-size: 1.05rem;
+                border-radius: 10px;
+            }
+            .step-content h4 {
+                font-size: 0.95rem;
+            }
+            .step-content p {
+                font-size: 0.8rem;
+            }
+            .btn-primary {
+                width: 100%;
+                padding: 0.9rem 2rem;
+                font-size: 1rem;
+                border-radius: 14px;
+            }
+
+            /* Dashboard layouts stacking */
+            .dashboard-bar {
+                flex-direction: column;
+                align-items: stretch;
+                padding: 1rem;
+                border-radius: 16px;
+                gap: 0.75rem;
+            }
+            .status-indicators {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.5rem;
+                width: 100%;
+            }
+            .status-indicators .btn-primary {
+                width: 100%;
+                text-align: center;
+                order: 2; /* Put button below tags on mobile */
+            }
+            .badge {
+                width: 100%;
+                justify-content: center;
+                padding: 0.5rem 1rem;
+            }
+            #model-info {
+                justify-content: center;
+                border-top: 1px solid rgba(255, 255, 255, 0.05);
+                padding-top: 0.5rem;
+                width: 100%;
+            }
+
+            /* Panels sizing & padding */
+            .panel {
+                padding: 1.25rem 1rem;
+                border-radius: 20px;
+                gap: 1rem;
+            }
+            .panel-header {
+                padding-bottom: 0.5rem;
+            }
+
+            /* Canvas box sizing */
+            .waveform-container {
+                height: 180px;
+                border-radius: 12px;
+            }
+
+            /* Record controls stacking layout */
+            .recorder-tools {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.75rem;
+            }
+            .btn-record {
+                width: 100%;
+                justify-content: center;
+                padding: 0.8rem 1.5rem;
+                border-radius: 12px;
+            }
+            .record-timer {
+                text-align: center;
+                font-size: 1rem;
+                margin: 0.25rem 0;
+            }
+            .btn-action-group {
+                margin-left: 0;
+                width: 100%;
+                gap: 0.5rem;
+            }
+            .btn-action-group .btn-secondary {
+                flex: 1;
+                justify-content: center;
+                padding: 0.8rem 1rem;
+                border-radius: 12px;
+                font-size: 0.9rem;
+            }
+
+            /* Analytics grid sizing */
+            .analytics-grid {
+                gap: 0.5rem;
+            }
+            
+            /* Predictions spacing */
+            .predict-item {
+                padding: 1rem;
+                border-radius: 14px;
+                gap: 0.5rem;
+            }
+            .predict-label {
+                font-size: 0.95rem;
+            }
+            .predict-value {
+                font-size: 1.05rem;
+            }
+            
+            /* Confidence panel structure */
+            .confidence-panel {
+                padding: 1rem;
+                border-radius: 16px;
+            }
+            .confidence-class {
+                font-size: 1.25rem;
+            }
+            .confidence-indicator {
+                width: 40px;
+                height: 40px;
+                font-size: 1.1rem;
+            }
+
+            /* Terminals layout */
+            .console-panel {
+                max-height: 140px;
+            }
+            .console-log-area {
+                height: 80px;
+                padding: 0.5rem;
+            }
+
+            footer {
+                padding: 1rem;
+                font-size: 0.75rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="ambient-glow"></div>
+    <div class="ambient-glow-2"></div>
+
+    <header>
+        <div class="logo-area">
+            <i class="fa-solid fa-bolt logo-icon"></i>
+            <span class="logo-text">Aura AI</span>
+        </div>
+        <div class="header-controls">
+            <!-- Theme toggle -->
+            <button class="btn-icon" id="theme-toggle" title="Toggle Light/Dark Theme">
+                <i class="fa-solid fa-moon"></i>
+            </button>
+        </div>
+    </header>
+
+    <main>
+        <!-- SCREEN 1: INTRO SCREEN -->
+        <section id="intro-screen" class="screen">
+            <div class="intro-card">
+                <div class="intro-badge">
+                    <i class="fa-solid fa-microchip"></i> Local WASM Inference
+                </div>
+                <h1 class="intro-title">Next-Gen Gesture <span>Recognition</span></h1>
+                <p class="intro-desc">
+                    Connect your smartphone's motion sensors to run a real-time local Edge Impulse Machine Learning model inside the browser. Predict motion gestures with instant visual feedback and audit data locally.
+                </p>
+                
+                <div class="instructions-grid">
+                    <div class="instruction-step">
+                        <div class="step-number">1</div>
+                        <div class="step-content">
+                            <h4>Enter Dashboard</h4>
+                            <p>Launch the predictor dashboard with custom crimson effects.</p>
+                        </div>
+                    </div>
+                    <div class="instruction-step">
+                        <div class="step-number">2</div>
+                        <div class="step-content">
+                            <h4>Connect Sensors</h4>
+                            <p>Enable Tier 1-3 sensor pipeline permissions on your smartphone.</p>
+                        </div>
+                    </div>
+                    <div class="instruction-step">
+                        <div class="step-number">3</div>
+                        <div class="step-content">
+                            <h4>Classify Motions</h4>
+                            <p>Perform Circle or Wave gestures in real-time to trigger the AI model.</p>
+                        </div>
+                    </div>
+                    <div class="instruction-step">
+                        <div class="step-number">4</div>
+                        <div class="step-content">
+                            <h4>Export CSV</h4>
+                            <p>Record raw motion coordinates and download or share the dataset.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <button id="get-started-btn" class="btn-primary">
+                    Get Started <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- SCREEN 2: MAIN DASHBOARD SCREEN -->
+        <section id="dashboard-screen" class="screen hidden">
+            
+            <!-- Action Bar -->
+            <div class="dashboard-bar">
+                <div class="status-indicators">
+                    <!-- Sensor Toggle -->
+                    <button id="sensor-btn" class="btn-primary" style="padding: 0.6rem 1.5rem; font-size: 0.95rem; border-radius: 12px;">
+                        <i class="fa-solid fa-mobile-screen-button"></i> Start Sensors
+                    </button>
+                    <!-- Status Badge -->
+                    <span id="status-badge" class="badge badge-status">
+                        <i class="fa-solid fa-circle-notch"></i> Standby
+                    </span>
+                    <!-- Sensor Mode Badge -->
+                    <span id="sensor-mode-badge" class="badge badge-mode">
+                        Sensor: Off
+                    </span>
+                    <!-- Live Raw Readout -->
+                    <span id="live-values-badge" class="badge" style="font-family: var(--font-mono); font-size: 0.8rem; background: rgba(255,255,255,0.02); border-color: rgba(255,255,255,0.05); color: var(--text-muted);">
+                        X: 0.00 | Y: 0.00 | Z: 0.00
+                    </span>
+                </div>
+                <!-- Model info -->
+                <div id="model-info" style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fa-solid fa-network-wired" style="color: var(--accent);"></i>
+                    <span id="model-label">Loading WASM model...</span>
+                </div>
+            </div>
+
+            <!-- Secure Context Warning Banner -->
+            <div id="secure-context-banner" style="display: none; grid-column: 1 / -1; background: rgba(255, 42, 42, 0.08); border: 1px solid var(--accent); border-radius: 16px; padding: 1rem; color: #ff2a2a; align-items: flex-start; gap: 0.75rem; font-size: 0.9rem; margin-bottom: 0.5rem; box-shadow: 0 0 15px rgba(255, 42, 42, 0.1); position: relative;">
+                <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.25rem; margin-top: 0.15rem;"></i>
+                <div style="flex: 1; padding-right: 1.5rem;">
+                    <strong>Insecure Context Detected!</strong>
+                    <span style="display: block; margin-top: 0.25rem; opacity: 0.9; color: var(--text-muted); line-height: 1.4;">
+                        Mobile browsers block motion sensors on insecure HTTP connections. Please test via localhost/HTTPS, or enable it on Chrome Android by visiting: <code style="background: rgba(0,0,0,0.3); padding: 0.1rem 0.3rem; border-radius: 4px; color: #ff5555; font-size: 0.8rem; font-family: monospace; word-break: break-all;">chrome://flags/#unsafely-treat-insecure-origin-as-secure</code> and adding your server's IP.
+                    </span>
+                </div>
+                <button onclick="dismissSecureContextBanner()" style="background: none; border: none; color: var(--text-muted); cursor: pointer; position: absolute; top: 0.75rem; right: 0.75rem; font-size: 1rem;" title="Dismiss warning">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Column 1: Waveform and AI Predictions (Primary Focus) -->
+            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                <!-- Waveform Panel -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fa-solid fa-chart-line"></i> Motion Sensor Waveform
+                        </div>
+                    </div>
+                    
+                    <!-- Live HTML5 Canvas Waveform -->
+                    <div class="waveform-container">
+                        <canvas id="waveform-canvas"></canvas>
+                        <div class="waveform-legend">
+                            <div class="legend-item"><span class="legend-color color-x"></span> X-axis</div>
+                            <div class="legend-item"><span class="legend-color color-y"></span> Y-axis</div>
+                            <div class="legend-item"><span class="legend-color color-z"></span> Z-axis</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Predictions Panel -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fa-solid fa-brain"></i> AI Predictions
+                        </div>
+                    </div>
+
+                    <!-- Live Probability indicators -->
+                    <div class="predictor-list">
+                        <!-- Circle -->
+                        <div class="predict-item circle" id="item-circle">
+                            <div class="predict-glow-bg"></div>
+                            <div class="predict-info">
+                                <div class="predict-label"><i class="fa-solid fa-arrows-spin"></i> Circle</div>
+                                <div class="predict-value" id="val-circle">0.00%</div>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar-fill" id="bar-circle"></div>
+                            </div>
+                        </div>
+
+                        <!-- Wave -->
+                        <div class="predict-item wave" id="item-wave">
+                            <div class="predict-glow-bg"></div>
+                            <div class="predict-info">
+                                <div class="predict-label"><i class="fa-solid fa-water"></i> Wave</div>
+                                <div class="predict-value" id="val-wave">0.00%</div>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar-fill" id="bar-wave"></div>
+                            </div>
+                        </div>
+
+                        <!-- Idle -->
+                        <div class="predict-item idle" id="item-idle">
+                            <div class="predict-glow-bg"></div>
+                            <div class="predict-info">
+                                <div class="predict-label"><i class="fa-solid fa-bed"></i> Idle</div>
+                                <div class="predict-value" id="val-idle">0.00%</div>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar-fill" id="bar-idle"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Confidence indicator lights -->
+                    <div class="confidence-panel" id="confidence-badge">
+                        <div class="confidence-info">
+                            <span class="confidence-title">Current Gesture Match</span>
+                            <span class="confidence-class" id="gesture-class-name">No Data</span>
+                        </div>
+                        <div class="confidence-indicator" id="confidence-light">
+                            <i class="fa-solid fa-circle-notch"></i>
+                        </div>
+                    </div>
+                    <!-- Recording Panel (Moved here) -->
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <i class="fa-solid fa-circle-play"></i> Motion Data Capture
+                            </div>
+                        </div>
+                        
+                        <!-- Timer Configuration -->
+                        <div style="display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted); border-bottom: 1px solid rgba(255, 255, 255, 0.03); padding-bottom: 0.75rem;">
+                            <span>Recording Duration:</span>
+                            <select id="record-duration-select" style="background: rgba(0,0,0,0.3); border: 1px solid var(--card-border); color: var(--text); padding: 0.35rem 0.65rem; border-radius: 8px; font-family: var(--font-main); font-size: 0.8rem; cursor: pointer; transition: border-color 0.3s ease;">
+                                <option value="manual">Manual (Stop on click)</option>
+                                <option value="2">2 Seconds</option>
+                                <option value="3">3 Seconds</option>
+                                <option value="5">5 Seconds</option>
+                                <option value="10">10 Seconds</option>
+                            </select>
+                        </div>
+
+                        <!-- Recorder & Exporter tools -->
+                        <div class="recorder-tools">
+                            <button id="record-btn" class="btn-record" disabled>
+                                <i class="fa-solid fa-circle"></i> Start Recording
+                            </button>
+                            <span id="record-timer" class="record-timer">00:00.00</span>
+
+                            <div class="btn-action-group">
+                                <button id="share-btn" class="btn-secondary" disabled title="Share CSV Dataset">
+                                    <i class="fa-solid fa-share-nodes"></i> Share
+                                </button>
+                                <button id="download-btn" class="btn-secondary" disabled title="Download CSV Dataset">
+                                    <i class="fa-solid fa-download"></i> Download
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 2: Analytics, Diagnostics, and Info -->
+            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+
+                <!-- Session Analytics Panel -->
+                <div class="panel" id="analytics-panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fa-solid fa-chart-pie"></i> Session Analytics
+                        </div>
+                    </div>
+                    <div id="analytics-placeholder" class="text-muted" style="text-align: center; padding: 2.5rem 0; font-style: italic; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem;">
+                        <i class="fa-solid fa-square-poll-vertical" style="font-size: 2rem; opacity: 0.3;"></i>
+                        <span>Complete a recording session to unlock statistics.</span>
+                    </div>
+                    <div id="analytics-content" style="display: none; flex-direction: column; gap: 1rem;">
+                        <div class="analytics-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                            <div style="background: rgba(255,255,255,0.015); border: 1px solid rgba(255,30,30,0.04); padding: 0.6rem 0.85rem; border-radius: 12px; display: flex; flex-direction: column; gap: 0.15rem;">
+                                <span style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Duration</span>
+                                <span id="stat-duration" style="font-family: var(--font-mono); font-size: 1.15rem; font-weight: 700;">-</span>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.015); border: 1px solid rgba(255,30,30,0.04); padding: 0.6rem 0.85rem; border-radius: 12px; display: flex; flex-direction: column; gap: 0.15rem;">
+                                <span style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Total Frames</span>
+                                <span id="stat-samples" style="font-family: var(--font-mono); font-size: 1.15rem; font-weight: 700;">-</span>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.015); border: 1px solid rgba(255,30,30,0.04); padding: 0.6rem 0.85rem; border-radius: 12px; display: flex; flex-direction: column; gap: 0.15rem;">
+                                <span style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Polling Frequency</span>
+                                <span id="stat-rate" style="font-family: var(--font-mono); font-size: 1.15rem; font-weight: 700;">-</span>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.015); border: 1px solid rgba(255,30,30,0.04); padding: 0.6rem 0.85rem; border-radius: 12px; display: flex; flex-direction: column; gap: 0.15rem;">
+                                <span style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Peak Magnitude</span>
+                                <span id="stat-peak" style="font-family: var(--font-mono); font-size: 1.15rem; font-weight: 700; color: var(--accent);">-</span>
+                            </div>
+                        </div>
+                        <div style="background: rgba(255,255,255,0.01); border: 1px solid var(--card-border); padding: 0.85rem 1.1rem; border-radius: 16px; display: flex; flex-direction: column; gap: 0.65rem;">
+                            <div style="font-size: 0.8rem; font-family: var(--font-mono); text-transform: uppercase; color: var(--text-muted); display: flex; justify-content: space-between;">
+                                <span>Dominant Axis: <strong id="stat-dominant" style="color: var(--text); font-weight: 700; margin-left: 0.25rem;">-</strong></span>
+                                <span>Signal Intensity: <strong id="stat-intensity" style="color: var(--text); font-weight: 700; margin-left: 0.25rem;">-</strong></span>
+                            </div>
+                            <div style="height: 1px; background: rgba(255,255,255,0.05); width: 100%;"></div>
+                            <div style="display: flex; gap: 0.5rem; justify-content: space-between; text-align: center;">
+                                <div style="flex: 1;">
+                                    <div style="color: var(--color-x); font-size: 0.7rem; font-family: var(--font-mono); font-weight: 700; text-transform: uppercase;">Max X</div>
+                                    <span id="stat-max-x" style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">-</span>
+                                </div>
+                                <div style="flex: 1; border-left: 1px solid rgba(255,255,255,0.04); border-right: 1px solid rgba(255,255,255,0.04);">
+                                    <div style="color: var(--color-y); font-size: 0.7rem; font-family: var(--font-mono); font-weight: 700; text-transform: uppercase;">Max Y</div>
+                                    <span id="stat-max-y" style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">-</span>
+                                </div>
+                                <div style="flex: 1;">
+                                    <div style="color: var(--color-z); font-size: 0.7rem; font-family: var(--font-mono); font-weight: 700; text-transform: uppercase;">Max Z</div>
+                                    <span id="stat-max-z" style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Diagnostics & Tuning Panel -->
+                <div class="panel" style="gap: 0.75rem;">
+                    <div class="panel-header" style="cursor: pointer;" onclick="toggleDiagnostics()">
+                        <div class="panel-title">
+                            <i class="fa-solid fa-sliders"></i> Sensor Diagnostics & Tuning
+                        </div>
+                        <i id="diag-chevron" class="fa-solid fa-chevron-down" style="transition: transform 0.3s ease;"></i>
+                    </div>
+                    <div id="diag-content" style="display: none; flex-direction: column; gap: 0.75rem; font-size: 0.85rem; padding-top: 0.5rem; border-top: 1px solid rgba(255, 255, 255, 0.04);">
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between;">
+                            <label style="display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; color: var(--text-muted);">
+                                <input type="checkbox" id="diag-invert-x" style="cursor: pointer; accent-color: var(--accent);"> Invert X-axis
+                            </label>
+                            <label style="display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; color: var(--text-muted);">
+                                <input type="checkbox" id="diag-invert-y" style="cursor: pointer; accent-color: var(--accent);"> Invert Y-axis
+                            </label>
+                            <label style="display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; color: var(--text-muted);">
+                                <input type="checkbox" id="diag-invert-z" style="cursor: pointer; accent-color: var(--accent);"> Invert Z-axis
+                            </label>
+                        </div>
+                        <div style="height: 1px; background: rgba(255,255,255,0.05); width: 100%;"></div>
+                        <div style="display: flex; gap: 0.5rem; justify-content: space-between; align-items: center;">
+                            <span style="color: var(--text-muted);">iOS Sign Correction:</span>
+                            <select id="diag-ios-correction" style="background: rgba(0,0,0,0.3); border: 1px solid var(--card-border); color: var(--text); padding: 0.3rem 0.6rem; border-radius: 8px; font-family: var(--font-main); font-size: 0.8rem; cursor: pointer;">
+                                <option value="auto">Auto-detect (iOS only)</option>
+                                <option value="on">Force On (Multiply by -1)</option>
+                                <option value="off">Force Off (Multiply by 1)</option>
+                            </select>
+                        </div>
+                        <div style="height: 1px; background: rgba(255,255,255,0.05); width: 100%;"></div>
+                        <button id="diag-reset-buffer-btn" class="btn-secondary" style="width: 100%; padding: 0.55rem; border-radius: 10px; font-size: 0.8rem; justify-content: center;">
+                            <i class="fa-solid fa-arrows-rotate"></i> Reset sliding inference buffer
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Useful Info Panel -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fa-solid fa-circle-info"></i> How It Works
+                        </div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 0.85rem; font-size: 0.85rem; line-height: 1.5;">
+                        <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
+                            <i class="fa-solid fa-arrows-up-down-left-right" style="color: var(--accent); margin-top: 0.2rem; font-size: 0.95rem; width: 16px; text-align: center;"></i>
+                            <div>
+                                <strong style="font-weight: 600; display: block; margin-bottom: 0.1rem;">3-Axis Coordinate Map</strong>
+                                <span style="color: var(--text-muted);">
+                                    The device coordinates track horizontal movements on <span style="color: var(--color-x); font-weight: 600;">X-axis</span>, vertical gravity vectors on <span style="color: var(--color-y); font-weight: 600;">Y-axis</span>, and depth vectors on <span style="color: var(--color-z); font-weight: 600;">Z-axis</span>.
+                                </span>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
+                            <i class="fa-solid fa-gauge-high" style="color: var(--accent); margin-top: 0.2rem; font-size: 0.95rem; width: 16px; text-align: center;"></i>
+                            <div>
+                                <strong style="font-weight: 600; display: block; margin-bottom: 0.1rem;">Sliding Window Buffer</strong>
+                                <span style="color: var(--text-muted);">
+                                    Continuous data is buffered in an array of 375 elements representing a 2.0-second timeline (125 samples × 3 axes). The array slides out old vectors as fresh events trigger.
+                                </span>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
+                            <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent); margin-top: 0.2rem; font-size: 0.95rem; width: 16px; text-align: center;"></i>
+                            <div>
+                                <strong style="font-weight: 600; display: block; margin-bottom: 0.1rem;">Perform Classifications</strong>
+                                <span style="color: var(--text-muted);">
+                                    Hold your device in portrait mode. Draw circular loops in front of you for a <strong>Circle</strong>, wave left and right for <strong>Wave</strong>, or leave the device still on a flat table for <strong>Idle</strong>.
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Console Log Area -->
+            <div class="panel console-panel">
+                <div class="panel-header" style="border: none; padding-bottom: 0.25rem;">
+                    <div class="panel-title" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-terminal"></i> Terminal Logs
+                    </div>
+                </div>
+                <div class="console-log-area" id="console-logs">
+                    <div class="console-line success">System ready. Waiting for user interaction...</div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <footer>
+        <div>Aura Classifier v1.0.0 // Powered by <a href="https://edgeimpulse.com" target="_blank" rel="noreferrer">Edge Impulse</a> WebAssembly Wrapper</div>
+        <div style="margin-top: 0.65rem; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; opacity: 0.9;">
+            <span>Created by Abhijith</span>
+            <span style="color: rgba(255,255,255,0.15)">|</span>
+            <a href="https://github.com/Abhijith-J-Official" target="_blank" rel="noreferrer" style="display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text); text-decoration: none; font-weight: 600;">
+                <i class="fa-brands fa-github" style="font-size: 1rem; color: var(--accent);"></i> GitHub
+            </a>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="edge-impulse-standalone.js"></script>
+    <script src="run-impulse.js"></script>
+    
+    <script>
+        // Aura Application Controller
+        (async () => {
+            // Theme Manager
+            const themeToggle = document.getElementById('theme-toggle');
+            themeToggle.onclick = () => {
+                const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+                const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+                document.documentElement.setAttribute('data-theme', nextTheme);
+                themeToggle.innerHTML = nextTheme === 'dark' ? '<i class="fa-solid fa-moon"></i>' : '<i class="fa-solid fa-sun"></i>';
+                writeLog(`Theme switched to ${nextTheme} mode.`);
+            };
+
+            // Logger Helper
+            const consoleLogs = document.getElementById('console-logs');
+            function writeLog(text, type = 'normal') {
+                const line = document.createElement('div');
+                line.className = `console-line ${type}`;
+                const time = new Date().toLocaleTimeString().split(' ')[0];
+                line.textContent = `[${time}] ${text}`;
+                consoleLogs.appendChild(line);
+                consoleLogs.scrollTop = consoleLogs.scrollHeight;
+            }
+
+            // Web Audio API Synthesizer Module
+            let audioCtx = null;
+            function initAudio() {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            // Synth Audio Beeps/Chimes
+            function playSound(type) {
+                if (!audioCtx) return;
+                try {
+                    const osc = audioCtx.createOscillator();
+                    const gainNode = audioCtx.createGain();
+                    osc.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    const now = audioCtx.currentTime;
+
+                    if (type === 'start') {
+                        // Start recording: synth sweep up
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(260, now);
+                        osc.frequency.exponentialRampToValueAtTime(780, now + 0.15);
+                        gainNode.gain.setValueAtTime(0.01, now);
+                        gainNode.gain.linearRampToValueAtTime(0.15, now + 0.02);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                        osc.start(now);
+                        osc.stop(now + 0.16);
+                    } 
+                    else if (type === 'stop') {
+                        // Stop recording: synth drop down
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(520, now);
+                        osc.frequency.exponentialRampToValueAtTime(130, now + 0.2);
+                        gainNode.gain.setValueAtTime(0.01, now);
+                        gainNode.gain.linearRampToValueAtTime(0.15, now + 0.02);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                        osc.start(now);
+                        osc.stop(now + 0.21);
+                    } 
+                    else if (type === 'download') {
+                        // Download/Success chime: arpeggio
+                        const notes = [1046.50, 1318.51, 1567.98, 2093.00]; // C6, E6, G6, C7
+                        notes.forEach((freq, index) => {
+                            const o = audioCtx.createOscillator();
+                            const g = audioCtx.createGain();
+                            o.connect(g);
+                            g.connect(audioCtx.destination);
+                            
+                            const startTime = now + (index * 0.05);
+                            o.frequency.setValueAtTime(freq, startTime);
+                            g.gain.setValueAtTime(0.01, startTime);
+                            g.gain.linearRampToValueAtTime(0.12, startTime + 0.01);
+                            g.gain.exponentialRampToValueAtTime(0.001, startTime + 0.12);
+                            o.start(startTime);
+                            o.stop(startTime + 0.13);
+                        });
+                    }
+                } catch (e) {
+                    console.warn("Failed to play sound: ", e);
+                }
+            }
+
+            // Page Navigation & Intro Flow
+            const getStartedBtn = document.getElementById('get-started-btn');
+            const introScreen = document.getElementById('intro-screen');
+            const dashboardScreen = document.getElementById('dashboard-screen');
+
+            getStartedBtn.onclick = () => {
+                initAudio();
+                introScreen.className = 'screen hidden';
+                dashboardScreen.className = 'screen';
+                writeLog("Welcome to Aura Dashboard.");
+                initCanvas();
+                animateCanvas();
+            };
+
+            // Edge Impulse Classifier Initialization
+            let classifier = null;
+            let initialized = false;
+
+            // Diagnostics and Tuning DOM elements
+            const invertXCheck = document.getElementById('diag-invert-x');
+            const invertYCheck = document.getElementById('diag-invert-y');
+            const invertZCheck = document.getElementById('diag-invert-z');
+            const iosCorrectionSelect = document.getElementById('diag-ios-correction');
+            const resetBufferBtn = document.getElementById('diag-reset-buffer-btn');
+
+            resetBufferBtn.onclick = () => {
+                slidingBuffer.fill(0);
+                writeLog("Sliding inference buffer reset to zeros.");
+            };
+
+            // Collapsible Diagnostics Toggle
+            window.toggleDiagnostics = () => {
+                const diagContent = document.getElementById('diag-content');
+                const chevron = document.getElementById('diag-chevron');
+                if (diagContent.style.display === 'none') {
+                    diagContent.style.display = 'flex';
+                    chevron.style.transform = 'rotate(180deg)';
+                } else {
+                    diagContent.style.display = 'none';
+                    chevron.style.transform = 'rotate(0deg)';
+                }
+            };
+
+            // Dynamic Sensor variables
+            let sampleRateHz = 62.5;
+            let pollIntervalMs = 16; // ~16ms
+            let windowSamplesCount = 125;
+            let featuresCount = 375; // 125 * 3
+            let axesCount = 3;
+            let slidingBuffer = new Array(featuresCount).fill(0);
+            let inferenceInterval = null;
+
+            // Live Readout helper
+            function updateLiveValuesUI(x, y, z) {
+                document.getElementById('live-values-badge').innerHTML = `
+                    X: <span style="color: var(--color-x); font-weight: 600;">${x.toFixed(2)}</span> | 
+                    Y: <span style="color: var(--color-y); font-weight: 600;">${y.toFixed(2)}</span> | 
+                    Z: <span style="color: var(--color-z); font-weight: 600;">${z.toFixed(2)}</span>
+                `;
+            }
+
+            // Secure Context verification
+            const secureBanner = document.getElementById('secure-context-banner');
+            window.dismissSecureContextBanner = () => {
+                secureBanner.style.display = 'none';
+                localStorage.setItem('aura-insecure-banner-dismissed', 'true');
+                writeLog("Insecure context banner dismissed by user.");
+            };
+
+            if (!window.isSecureContext) {
+                if (!localStorage.getItem('aura-insecure-banner-dismissed')) {
+                    secureBanner.style.display = 'flex';
+                }
+                writeLog("Warning: App loaded in insecure context. Accelerometer sensors will be BLOCKED.", "error");
+            }
+
+            try {
+                classifier = new EdgeImpulseClassifier();
+                // Ensure Module.onRuntimeInitialized can resolve or has already resolved
+                await classifier.init();
+                
+                // Emscripten runtime initialization backup
+                if (typeof Module !== 'undefined' && typeof Module.init === 'function') {
+                    try { Module.init(); } catch(e) {}
+                }
+                
+                initialized = true;
+                const project = classifier.getProjectInfo();
+                document.getElementById('model-label').textContent = `${project.owner} / ${project.name} (v${project.deploy_version})`;
+                
+                // Read properties and configure dynamically
+                const props = classifier.getProperties();
+                writeLog(`WASM model loaded: ${project.name} (v${project.deploy_version}). Frequency: ${props.frequency}Hz, Features: ${props.input_features_count}, Sensor: "${props.sensor}"`);
+                
+                if (props.input_features_count && props.frequency) {
+                    featuresCount = props.input_features_count;
+                    sampleRateHz = props.frequency;
+                    pollIntervalMs = 1000 / sampleRateHz;
+                    
+                    if (props.sensor) {
+                        axesCount = props.sensor.split('+').length;
+                    } else {
+                        axesCount = 3;
+                    }
+                    
+                    windowSamplesCount = Math.floor(featuresCount / axesCount);
+                    slidingBuffer = new Array(featuresCount).fill(0);
+                    
+                    writeLog(`Configured dynamic inference: Window = ${windowSamplesCount} samples (${(windowSamplesCount / sampleRateHz).toFixed(2)}s), Axes = ${axesCount}, Rate = ${sampleRateHz}Hz (${pollIntervalMs.toFixed(1)}ms interval).`);
+                }
+            } catch (ex) {
+                writeLog(`Error loading WASM model: ${ex.message || ex.toString()}`, 'error');
+                document.getElementById('model-label').textContent = "Model Error";
+            }
+
+            // SENSORS PIPELINE CONFIGURATION
+            let sensorMode = 'off'; // 'generic', 'hw', 'sw', 'off'
+            let latestSensorData = { x: 0, y: 0, z: 0 };
+            let activeSensorListeners = false;
+            let w3cSensor = null; // Declare globally for W3C accelerometer stop support
+            const sensorBtn = document.getElementById('sensor-btn');
+            const statusBadge = document.getElementById('status-badge');
+            const sensorModeBadge = document.getElementById('sensor-mode-badge');
+            const recordBtn = document.getElementById('record-btn');
+
+            // High-pass soft gravity filter coefficients
+            let gravityX = 0, gravityY = 0, gravityZ = 0;
+            const gravityAlpha = 0.8; // Low pass filter factor
+
+            sensorBtn.onclick = async () => {
+                initAudio();
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    await audioCtx.resume();
+                }
+
+                if (activeSensorListeners) {
+                    stopSensorAcquisition();
+                    return;
+                }
+
+                writeLog("Initializing sensor acquisition pipeline...");
+                sensorBtn.disabled = true;
+
+                // TIER 1: W3C Accelerometer (includes gravity)
+                if (typeof Accelerometer === 'function') {
+                    try {
+                        // Check permission
+                        const perm = await navigator.permissions.query({ name: 'accelerometer' });
+                        if (perm.state === 'granted' || perm.state === 'prompt') {
+                            w3cSensor = new Accelerometer({ frequency: sampleRateHz });
+                            w3cSensor.addEventListener('reading', () => {
+                                let x = w3cSensor.x || 0;
+                                let y = w3cSensor.y || 0;
+                                let z = w3cSensor.z || 0;
+                                
+                                // Apply user inversions
+                                if (invertXCheck.checked) x *= -1;
+                                if (invertYCheck.checked) y *= -1;
+                                if (invertZCheck.checked) z *= -1;
+
+                                latestSensorData.x = x;
+                                latestSensorData.y = y;
+                                latestSensorData.z = z;
+                                updateLiveValuesUI(latestSensorData.x, latestSensorData.y, latestSensorData.z);
+                                updateWaveformBuffer(latestSensorData.x, latestSensorData.y, latestSensorData.z);
+                            });
+                            w3cSensor.addEventListener('error', (event) => {
+                                writeLog(`Accelerometer error: ${event.error.name}. Fallback to Legacy Tier 2.`, 'error');
+                                w3cSensor = null;
+                                initTier2Sensor();
+                            });
+                            w3cSensor.start();
+                            activeSensorListeners = true; // Fix stop sensor bug: mark active so stop route works
+                            sensorMode = 'generic';
+                            sensorModeBadge.textContent = "Mode: W3C Accelerometer";
+                            writeLog("Connected via W3C Accelerometer (Tier 1).");
+                            startInferenceLoop();
+                            startUIStateActive();
+                            return;
+                        }
+                    } catch (e) {
+                        writeLog("W3C Accelerometer not permitted or failed. Trying Tier 2 fallback...", 'normal');
+                        w3cSensor = null;
+                    }
+                }
+
+                // Fallback to Legacy / iOS Motion Events
+                initTier2Sensor();
+            };
+
+            // TIER 2: Legacy DeviceMotionEvent using accelerationIncludingGravity (includes gravity)
+            function initTier2Sensor() {
+                // If iOS, request device motion permission explicitly
+                if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+                    DeviceMotionEvent.requestPermission()
+                        .then(state => {
+                            if (state === 'granted') {
+                                registerDeviceMotionListener();
+                            } else {
+                                writeLog("Sensor permission denied by user.", "error");
+                                resetSensorUI();
+                            }
+                        })
+                        .catch(err => {
+                            writeLog(`Sensor request error: ${err.message || err}`, "error");
+                            resetSensorUI();
+                        });
+                } else {
+                    // Android/Desktop fallback
+                    registerDeviceMotionListener();
+                }
+            }
+
+            function registerDeviceMotionListener() {
+                window.addEventListener('devicemotion', handleDeviceMotion, true);
+                activeSensorListeners = true;
+                
+                sensorMode = 'hw';
+                sensorModeBadge.textContent = "Mode: HW Motion (Raw)";
+                startInferenceLoop();
+                startUIStateActive();
+                writeLog("DeviceMotionEvent registered successfully.");
+            }
+
+            function handleDeviceMotion(event) {
+                // Correct for iOS inversion on raw accelerationIncludingGravity
+                const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+                let sign = 1;
+
+                const correctionMode = iosCorrectionSelect.value;
+                if (correctionMode === 'auto') {
+                    sign = isIOS ? -1 : 1;
+                } else if (correctionMode === 'on') {
+                    sign = -1;
+                } else {
+                    sign = 1;
+                }
+
+                let x = 0, y = 0, z = 0;
+                let hasData = false;
+
+                if (event.accelerationIncludingGravity && typeof event.accelerationIncludingGravity.x === 'number') {
+                    x = event.accelerationIncludingGravity.x * sign;
+                    y = event.accelerationIncludingGravity.y * sign;
+                    z = event.accelerationIncludingGravity.z * sign;
+                    hasData = true;
+                    
+                    if (sensorMode !== 'hw') {
+                        sensorMode = 'hw';
+                        sensorModeBadge.textContent = "Mode: HW Motion (Raw)";
+                        writeLog(`Connected via DeviceMotionEvent Raw (Tier 2). iOS sign correction: ${sign === -1 ? 'Active' : 'Inactive'}`);
+                    }
+                } 
+                else if (event.acceleration && typeof event.acceleration.x === 'number') {
+                    x = event.acceleration.x;
+                    y = event.acceleration.y;
+                    z = event.acceleration.z;
+                    hasData = true;
+                    if (sensorMode !== 'sw') {
+                        sensorMode = 'sw';
+                        sensorModeBadge.textContent = "Mode: HW Motion (Linear)";
+                        writeLog("Connected via Linear Acceleration (Tier 3).", "normal");
+                    }
+                }
+
+                if (hasData) {
+                    if (invertXCheck.checked) x *= -1;
+                    if (invertYCheck.checked) y *= -1;
+                    if (invertZCheck.checked) z *= -1;
+
+                    latestSensorData.x = isNaN(x) ? 0 : x;
+                    latestSensorData.y = isNaN(y) ? 0 : y;
+                    latestSensorData.z = isNaN(z) ? 0 : z;
+                    
+                    updateLiveValuesUI(latestSensorData.x, latestSensorData.y, latestSensorData.z);
+                    updateWaveformBuffer(latestSensorData.x, latestSensorData.y, latestSensorData.z);
+                }
+            }
+
+            function stopSensorAcquisition() {
+                writeLog("Stopping sensors...");
+                if (w3cSensor) {
+                    try {
+                        w3cSensor.stop();
+                        writeLog("W3C Accelerometer stopped.");
+                    } catch (e) {
+                        console.warn("W3C sensor stop failed:", e);
+                    }
+                    w3cSensor = null;
+                }
+                window.removeEventListener('devicemotion', handleDeviceMotion, true);
+                activeSensorListeners = false;
+                sensorMode = 'off';
+                
+                // Clear active loops
+                stopInferenceLoop();
+                resetSensorUI();
+                resetPredictions();
+
+                // Clear live readout
+                document.getElementById('live-values-badge').innerHTML = "X: 0.00 | Y: 0.00 | Z: 0.00";
+            }
+
+            function startUIStateActive() {
+                sensorBtn.innerHTML = '<i class="fa-stop fa-solid"></i> Stop Sensors';
+                sensorBtn.style.background = '#8a0a0a';
+                sensorBtn.disabled = false;
+                
+                statusBadge.className = 'badge badge-status active';
+                statusBadge.innerHTML = '<i class="fa-solid fa-circle-notch"></i> Active';
+                
+                recordBtn.disabled = false;
+            }
+
+            function resetSensorUI() {
+                sensorBtn.innerHTML = '<i class="fa-solid fa-mobile-screen-button"></i> Start Sensors';
+                sensorBtn.style.background = 'var(--accent)';
+                sensorBtn.disabled = false;
+                
+                statusBadge.className = 'badge badge-status';
+                statusBadge.innerHTML = '<i class="fa-solid fa-circle-notch"></i> Standby';
+                
+                sensorModeBadge.textContent = "Sensor: Off";
+                
+                recordBtn.disabled = true;
+                if (isRecording) stopRecording();
+            }
+
+            // DATA BUFFERING & WASM INFERENCE LOOP
+            let lastInferenceError = null;
+            let loggedLabels = false;
+
+            function startInferenceLoop() {
+                if (inferenceInterval) clearInterval(inferenceInterval);
+                if (!initialized) return;
+
+                inferenceInterval = setInterval(() => {
+                    // Slide queue: remove first axesCount values and push latest x, y, z
+                    for (let i = 0; i < axesCount; i++) {
+                        slidingBuffer.shift();
+                    }
+                    if (axesCount === 3) {
+                        slidingBuffer.push(latestSensorData.x, latestSensorData.y, latestSensorData.z);
+                    } else {
+                        slidingBuffer.push(latestSensorData.x);
+                    }
+
+                    // Run classification in Edge Impulse WASM module
+                    try {
+                        const resultsObj = classifier.classify(slidingBuffer);
+                        updatePredictionsUI(resultsObj);
+
+                        if (lastInferenceError) {
+                            writeLog("Inference recovered successfully.", "success");
+                            lastInferenceError = null;
+                        }
+                    } catch (e) {
+                        const errMsg = e.message || e.toString();
+                        if (errMsg !== lastInferenceError) {
+                            lastInferenceError = errMsg;
+                            writeLog(`Inference error: ${errMsg}`, 'error');
+                        }
+                    }
+
+                    // Feed recorder buffer if recording
+                    if (isRecording) {
+                        recordSample(latestSensorData.x, latestSensorData.y, latestSensorData.z);
+                    }
+                }, pollIntervalMs);
+            }
+
+            function stopInferenceLoop() {
+                if (inferenceInterval) {
+                    clearInterval(inferenceInterval);
+                    inferenceInterval = null;
+                }
+            }
+
+            // Predictor Gauges Renderer
+            const valCircle = document.getElementById('val-circle');
+            const barCircle = document.getElementById('bar-circle');
+            const itemCircle = document.getElementById('item-circle');
+
+            const valWave = document.getElementById('val-wave');
+            const barWave = document.getElementById('bar-wave');
+            const itemWave = document.getElementById('item-wave');
+
+            const valIdle = document.getElementById('val-idle');
+            const barIdle = document.getElementById('bar-idle');
+            const itemIdle = document.getElementById('item-idle');
+
+            const gestureClassName = document.getElementById('gesture-class-name');
+            const confidenceBadge = document.getElementById('confidence-badge');
+            const confidenceLight = document.getElementById('confidence-light');
+
+            function updatePredictionsUI(res) {
+                let probs = { Circle: 0, Wave: 0, Idle: 0 };
+                
+                // Parse Edge Impulse classifications output
+                if (res && res.results) {
+                    res.results.forEach(r => {
+                        if (r.label === 'Circle') probs.Circle = r.value;
+                        if (r.label === 'Wave') probs.Wave = r.value;
+                        if (r.label === 'Idle') probs.Idle = r.value;
+                    });
+
+                    // Log labels once on first successful prediction
+                    if (!loggedLabels) {
+                        const labels = res.results.map(r => r.label);
+                        writeLog(`Model classes active: ${labels.join(', ')}`);
+                        loggedLabels = true;
+                    }
+                }
+
+                // Render Gauge bars
+                valCircle.textContent = (probs.Circle * 100).toFixed(2) + '%';
+                barCircle.style.width = (probs.Circle * 100) + '%';
+                itemCircle.querySelector('.predict-glow-bg').style.opacity = probs.Circle;
+
+                valWave.textContent = (probs.Wave * 100).toFixed(2) + '%';
+                barWave.style.width = (probs.Wave * 100) + '%';
+                itemWave.querySelector('.predict-glow-bg').style.opacity = probs.Wave;
+
+                valIdle.textContent = (probs.Idle * 100).toFixed(2) + '%';
+                barIdle.style.width = (probs.Idle * 100) + '%';
+                itemIdle.querySelector('.predict-glow-bg').style.opacity = probs.Idle;
+
+                // Determine winning class
+                let winningClass = 'Idle';
+                let maxVal = probs.Idle;
+                
+                if (probs.Circle > maxVal) {
+                    winningClass = 'Circle';
+                    maxVal = probs.Circle;
+                }
+                if (probs.Wave > maxVal) {
+                    winningClass = 'Wave';
+                    maxVal = probs.Wave;
+                }
+
+                // Threshold filter (e.g. 0.6 confidence threshold)
+                const confThreshold = 0.6;
+                if (maxVal >= confThreshold) {
+                    gestureClassName.textContent = winningClass;
+                    
+                    // Reset class indicators
+                    confidenceBadge.className = 'confidence-panel';
+                    
+                    if (winningClass === 'Circle') {
+                        confidenceBadge.classList.add('active-circle');
+                        confidenceLight.innerHTML = '<i class="fa-solid fa-arrows-spin"></i>';
+                    } else if (winningClass === 'Wave') {
+                        confidenceBadge.classList.add('active-wave');
+                        confidenceLight.innerHTML = '<i class="fa-solid fa-water"></i>';
+                    } else if (winningClass === 'Idle') {
+                        confidenceBadge.classList.add('active-idle');
+                        confidenceLight.innerHTML = '<i class="fa-solid fa-bed"></i>';
+                    }
+                } else {
+                    gestureClassName.textContent = "Uncertain";
+                    confidenceBadge.className = 'confidence-panel';
+                    confidenceLight.innerHTML = '<i class="fa-solid fa-circle-notch"></i>';
+                }
+            }
+
+            function resetPredictions() {
+                valCircle.textContent = '0.00%';
+                barCircle.style.width = '0%';
+                itemCircle.querySelector('.predict-glow-bg').style.opacity = 0;
+
+                valWave.textContent = '0.00%';
+                barWave.style.width = '0%';
+                itemWave.querySelector('.predict-glow-bg').style.opacity = 0;
+
+                valIdle.textContent = '0.00%';
+                barIdle.style.width = '0%';
+                itemIdle.querySelector('.predict-glow-bg').style.opacity = 0;
+
+                gestureClassName.textContent = "No Data";
+                confidenceBadge.className = 'confidence-panel';
+                confidenceLight.innerHTML = '<i class="fa-solid fa-circle-notch"></i>';
+            }
+
+
+            // REAL-TIME 60FPS WAVEFORM CANVAS VISUALIZER
+            const canvas = document.getElementById('waveform-canvas');
+            const ctx = canvas.getContext('2d');
+            let waveformBuffer = [];
+            const maxWaveformPoints = 150; // Increased points for smoother look
+
+            function initCanvas() {
+                resizeCanvas();
+                window.addEventListener('resize', resizeCanvas);
+            }
+
+            function resizeCanvas() {
+                const rect = canvas.parentNode.getBoundingClientRect();
+                canvas.width = rect.width * window.devicePixelRatio;
+                canvas.height = rect.height * window.devicePixelRatio;
+                ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            }
+
+            function updateWaveformBuffer(x, y, z) {
+                waveformBuffer.push({ x, y, z });
+                if (waveformBuffer.length > maxWaveformPoints) {
+                    waveformBuffer.shift();
+                }
+            }
+
+            function animateCanvas() {
+                requestAnimationFrame(animateCanvas);
+                
+                const w = canvas.width / window.devicePixelRatio;
+                const h = canvas.height / window.devicePixelRatio;
+                const centerY = h / 2;
+
+                ctx.clearRect(0, 0, w, h);
+
+                // Draw oscilloscope grid background
+                ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--card-border') || 'rgba(255, 30, 30, 0.08)';
+                ctx.lineWidth = 0.5;
+                
+                const gridSpacing = 40;
+                ctx.beginPath();
+                // Vertical lines
+                for (let x = 0; x < w; x += gridSpacing) {
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, h);
+                }
+                // Horizontal lines
+                for (let y = 0; y < h; y += gridSpacing) {
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(w, y);
+                }
+                ctx.stroke();
+
+                // Draw central reference axis line (thick tech line)
+                ctx.strokeStyle = 'rgba(255, 30, 30, 0.2)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(0, centerY);
+                ctx.lineTo(w, centerY);
+                ctx.stroke();
+
+                // Draw scale labels
+                ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--text-muted') || '#b59898';
+                ctx.font = '9px Space Grotesk, monospace';
+                ctx.textAlign = 'left';
+                ctx.fillText('+15 m/s²', 8, 15);
+                ctx.fillText(' 0 m/s²', 8, centerY - 4);
+                ctx.fillText('-15 m/s²', 8, h - 8);
+
+                // Draw live stats
+                ctx.textAlign = 'right';
+                ctx.fillText(`BUFFER: ${waveformBuffer.length}/${maxWaveformPoints}pts  RATE: ${sampleRateHz}Hz`, w - 8, h - 8);
+
+                if (waveformBuffer.length < 2) return;
+
+                const step = w / maxWaveformPoints;
+                const amplitudeScale = h / 32; // Scaled down to prevent clipping at high g-force
+
+                // Helper to draw smoothed bezier curves and area fills
+                function drawSmoothedLine(axis, color, shadowColor, fillRgba) {
+                    // 1. Draw glowing fill area
+                    ctx.fillStyle = fillRgba;
+                    ctx.beginPath();
+                    ctx.moveTo(0, centerY);
+                    
+                    let p0 = centerY - (waveformBuffer[0][axis] * amplitudeScale);
+                    ctx.lineTo(0, p0);
+                    
+                    let i;
+                    for (i = 0; i < waveformBuffer.length - 1; i++) {
+                        const xc = (i * step + (i + 1) * step) / 2;
+                        const yc = (centerY - (waveformBuffer[i][axis] * amplitudeScale) + centerY - (waveformBuffer[i + 1][axis] * amplitudeScale)) / 2;
+                        ctx.quadraticCurveTo(i * step, centerY - (waveformBuffer[i][axis] * amplitudeScale), xc, yc);
+                    }
+                    ctx.lineTo(i * step, centerY - (waveformBuffer[i][axis] * amplitudeScale));
+                    ctx.lineTo((waveformBuffer.length - 1) * step, centerY);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // 2. Draw sharp trace line
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 2;
+                    ctx.lineJoin = 'round';
+                    ctx.lineCap = 'round';
+                    ctx.shadowBlur = 6;
+                    ctx.shadowColor = shadowColor;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(0, p0);
+                    for (i = 0; i < waveformBuffer.length - 1; i++) {
+                        const xc = (i * step + (i + 1) * step) / 2;
+                        const yc = (centerY - (waveformBuffer[i][axis] * amplitudeScale) + centerY - (waveformBuffer[i + 1][axis] * amplitudeScale)) / 2;
+                        ctx.quadraticCurveTo(i * step, centerY - (waveformBuffer[i][axis] * amplitudeScale), xc, yc);
+                    }
+                    ctx.lineTo(i * step, centerY - (waveformBuffer[i][axis] * amplitudeScale));
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+
+                    // 3. Draw glowing particle at the leading edge
+                    const lastIdx = waveformBuffer.length - 1;
+                    const lastX = lastIdx * step;
+                    const lastY = centerY - (waveformBuffer[lastIdx][axis] * amplitudeScale);
+                    ctx.fillStyle = color;
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = shadowColor;
+                    ctx.beginPath();
+                    ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+
+                // Plot X-axis line (Cyan)
+                drawSmoothedLine('x', '#00f0ff', '#00f0ff', 'rgba(0, 240, 255, 0.04)');
+
+                // Plot Y-axis line (Purple)
+                drawSmoothedLine('y', '#b026ff', '#b026ff', 'rgba(176, 38, 255, 0.04)');
+
+                // Plot Z-axis line (Orange)
+                drawSmoothedLine('z', '#ff9d00', '#ff9d00', 'rgba(255, 157, 0, 0.04)');
+            }
+
+
+            // CSV RECORDER, ANALYTICS & SHARING MODULE
+            let isRecording = false;
+            let recordingStartTime = 0;
+            let recordedData = [];
+            let recordInterval = null;
+            let recordingTimeout = null; // Hold setTimeout timer reference
+
+            const recordBtnEl = document.getElementById('record-btn');
+            const recordTimer = document.getElementById('record-timer');
+            const downloadBtn = document.getElementById('download-btn');
+            const shareBtn = document.getElementById('share-btn');
+
+            recordBtnEl.onclick = () => {
+                if (!isRecording) {
+                    startRecording();
+                } else {
+                    stopRecording();
+                }
+            };
+
+            function startRecording() {
+                isRecording = true;
+                recordedData = [];
+                recordingStartTime = performance.now();
+                playSound('start');
+                resetAnalyticsUI();
+
+                recordBtnEl.className = 'btn-record recording';
+                recordBtnEl.innerHTML = '<i class="fa-solid fa-square"></i> Stop';
+                recordTimer.className = 'record-timer visible';
+                
+                downloadBtn.disabled = true;
+                shareBtn.disabled = true;
+
+                // Configure timer if option is not manual
+                const timerVal = document.getElementById('record-duration-select').value;
+                if (timerVal !== 'manual') {
+                    const durationMs = parseFloat(timerVal) * 1000;
+                    writeLog(`Motion recording started (Auto-stop in ${timerVal}s).`);
+                    recordingTimeout = setTimeout(() => {
+                        if (isRecording) {
+                            stopRecording();
+                            writeLog(`Recording automatically stopped by timer (${timerVal}s).`);
+                        }
+                    }, durationMs);
+                } else {
+                    writeLog("Motion recording started (Manual stop).");
+                }
+
+                recordInterval = setInterval(() => {
+                    const elapsed = performance.now() - recordingStartTime;
+                    const mins = Math.floor(elapsed / 60000).toString().padStart(2, '0');
+                    const secs = Math.floor((elapsed % 60000) / 1000).toString().padStart(2, '0');
+                    const ms = Math.floor((elapsed % 1000) / 10).toString().padStart(2, '0');
+                    recordTimer.textContent = `${mins}:${secs}.${ms}`;
+                }, 40);
+            }
+
+            function recordSample(x, y, z) {
+                const timestamp = Math.floor(performance.now() - recordingStartTime);
+                recordedData.push({ timestamp, x, y, z });
+            }
+
+            function stopRecording() {
+                isRecording = false;
+                playSound('stop');
+                clearInterval(recordInterval);
+                
+                // Clear any active recording timers
+                if (recordingTimeout) {
+                    clearTimeout(recordingTimeout);
+                    recordingTimeout = null;
+                }
+
+                recordBtnEl.className = 'btn-record';
+                recordBtnEl.innerHTML = '<i class="fa-solid fa-circle"></i> Start Recording';
+                recordTimer.className = 'record-timer';
+                
+                if (recordedData.length > 0) {
+                    downloadBtn.disabled = false;
+                    shareBtn.disabled = false;
+                    writeLog(`Recording stopped. Captured ${recordedData.length} motion frames.`);
+                    displayAnalytics();
+                } else {
+                    writeLog("Recording stopped with no frames captured.", "error");
+                }
+            }
+
+            // Compute and Display Session Analytics
+            function displayAnalytics() {
+                if (recordedData.length === 0) return;
+                
+                const durationMs = recordedData[recordedData.length - 1].timestamp;
+                const durationSec = durationMs / 1000;
+                const totalSamples = recordedData.length;
+                const avgRate = totalSamples / durationSec;
+                
+                let peakPower = 0;
+                let maxX = 0;
+                let maxY = 0;
+                let maxZ = 0;
+                let sumAbsX = 0;
+                let sumAbsY = 0;
+                let sumAbsZ = 0;
+                
+                recordedData.forEach(d => {
+                    const mag = Math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+                    if (mag > peakPower) peakPower = mag;
+                    
+                    const absX = Math.abs(d.x);
+                    const absY = Math.abs(d.y);
+                    const absZ = Math.abs(d.z);
+                    
+                    if (absX > maxX) maxX = absX;
+                    if (absY > maxY) maxY = absY;
+                    if (absZ > maxZ) maxZ = absZ;
+                    
+                    sumAbsX += absX;
+                    sumAbsY += absY;
+                    sumAbsZ += absZ;
+                });
+                
+                const avgAbsX = sumAbsX / totalSamples;
+                const avgAbsY = sumAbsY / totalSamples;
+                const avgAbsZ = sumAbsZ / totalSamples;
+                
+                let dominantAxis = 'X-Axis (Lat)';
+                let maxAvg = avgAbsX;
+                if (avgAbsY > maxAvg) {
+                    dominantAxis = 'Y-Axis (Vert)';
+                    maxAvg = avgAbsY;
+                }
+                if (avgAbsZ > maxAvg) {
+                    dominantAxis = 'Z-Axis (Depth)';
+                    maxAvg = avgAbsZ;
+                }
+                
+                // Calculate intensity (avg absolute magnitude across axes)
+                const avgMag = (avgAbsX + avgAbsY + avgAbsZ) / 3;
+                let intensity = 'Low (Stable)';
+                if (avgMag > 4.5) {
+                    intensity = 'High (Intense)';
+                } else if (avgMag > 1.2) {
+                    intensity = 'Medium (Active)';
+                }
+                
+                // Render stats
+                document.getElementById('stat-duration').textContent = durationSec.toFixed(2) + 's';
+                document.getElementById('stat-samples').textContent = totalSamples;
+                document.getElementById('stat-rate').textContent = avgRate.toFixed(1) + ' Hz';
+                document.getElementById('stat-peak').textContent = peakPower.toFixed(2) + ' m/s²';
+                document.getElementById('stat-dominant').textContent = dominantAxis;
+                document.getElementById('stat-intensity').textContent = intensity;
+                document.getElementById('stat-max-x').textContent = maxX.toFixed(2) + ' m/s²';
+                document.getElementById('stat-max-y').textContent = maxY.toFixed(2) + ' m/s²';
+                document.getElementById('stat-max-z').textContent = maxZ.toFixed(2) + ' m/s²';
+                
+                // Toggle sections
+                document.getElementById('analytics-placeholder').style.display = 'none';
+                document.getElementById('analytics-content').style.display = 'flex';
+                writeLog("Computed session analytics successfully.");
+            }
+
+            function resetAnalyticsUI() {
+                document.getElementById('analytics-placeholder').style.display = 'flex';
+                document.getElementById('analytics-content').style.display = 'none';
+            }
+
+            // Generate CSV content
+            function generateCSV() {
+                let csv = 'Timestamp (ms),X (m/s2),Y (m/s2),Z (m/s2)\n';
+                recordedData.forEach(row => {
+                    csv += `${row.timestamp},${row.x.toFixed(4)},${row.y.toFixed(4)},${row.z.toFixed(4)}\n`;
+                });
+                return csv;
+            }
+
+            // Export 1: File download
+            downloadBtn.onclick = () => {
+                const csvContent = generateCSV();
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                
+                const timeString = new Date().toISOString().replace(/[:.]/g, '-');
+                link.setAttribute("href", url);
+                link.setAttribute("download", `aura_motion_data_${timeString}.csv`);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                playSound('download');
+                writeLog("CSV dataset downloaded successfully.");
+            };
+
+            // Export 2: Web Share API Integration
+            shareBtn.onclick = async () => {
+                const csvContent = generateCSV();
+                const timeString = new Date().toISOString().replace(/[:.]/g, '-');
+                const filename = `aura_motion_data_${timeString}.csv`;
+                
+                const file = new File([csvContent], filename, { type: 'text/csv' });
+
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({
+                            files: [file],
+                            title: 'Aura Motion Gesture Data',
+                            text: 'Raw smartphone accelerometer dataset captured with Aura AI.'
+                        });
+                        writeLog("CSV dataset shared successfully.");
+                        playSound('download');
+                    } catch (err) {
+                        if (err.name !== 'AbortError') {
+                            writeLog(`Sharing failed: ${err.message || err}`, "error");
+                        }
+                    }
+                } else {
+                    writeLog("Web Sharing not supported on this device. Downloading instead...", "error");
+                    downloadBtn.click();
+                }
+            };
+
+        })();
+    </script>
+</body>
+</html>
